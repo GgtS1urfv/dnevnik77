@@ -1,0 +1,52 @@
+workflows:
+  dnevnik-unsigned-ipa:
+    name: Build Dnevnik Unsigned IPA
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: latest
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+        - pattern: master
+          include: true
+          source: true
+
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+
+      - name: Generate Xcode project
+        script: |
+          xcodegen generate
+
+      - name: Build & Archive (unsigned)
+        script: |
+          xcodebuild \
+            -project Dnevnik.xcodeproj \
+            -scheme Dnevnik \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/Dnevnik.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package IPA
+        script: |
+          mkdir -p Payload
+          cp -r build/Dnevnik.xcarchive/Products/Applications/*.app Payload/
+          zip -r9 Dnevnik.ipa Payload
+          rm -rf Payload
+
+    artifacts:
+      - Dnevnik.ipa
